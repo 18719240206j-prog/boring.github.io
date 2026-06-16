@@ -1,0 +1,1253 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>小鸟小镇：超市购物原型</title>
+  <style>
+    :root {
+      --bg: #15222a;
+      --panel: #fffaf0;
+      --panel-strong: #fff3d8;
+      --ink: #2a241d;
+      --muted: #786f62;
+      --line: rgba(82, 61, 35, .18);
+      --green: #2f9b62;
+      --green-dark: #19734b;
+      --gold: #f3b63f;
+      --blue: #2278c7;
+      --danger: #c95b4c;
+      --shadow: 0 18px 50px rgba(7, 17, 22, .35);
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 20% 10%, rgba(69, 177, 204, .22), transparent 28%),
+        linear-gradient(135deg, #18323c 0%, #10202a 52%, #1b332b 100%);
+    }
+
+    button {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .play-area {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .topbar,
+    .hud {
+      border: 1px solid rgba(255, 255, 255, .42);
+      background: rgba(255, 250, 240, .94);
+      box-shadow: var(--shadow);
+    }
+
+    .topbar {
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+
+    .scene-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .scene-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(47, 155, 98, .18);
+      flex: 0 0 auto;
+    }
+
+    .scene-title strong {
+      font-size: 16px;
+      white-space: nowrap;
+    }
+
+    .scene-title span {
+      color: var(--muted);
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .ghost-button,
+    .primary-button,
+    .choice-button {
+      min-height: 38px;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+    }
+
+    .ghost-button {
+      color: var(--green-dark);
+      background: rgba(47, 155, 98, .1);
+    }
+
+    .ghost-button:hover,
+    .primary-button:hover,
+    .choice-button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary-button,
+    .choice-button {
+      color: white;
+      background: linear-gradient(180deg, #42b878, #24885c);
+      box-shadow: 0 8px 16px rgba(36, 136, 92, .22);
+    }
+
+    .choice-button.secondary {
+      color: #1d4867;
+      background: linear-gradient(180deg, #e9f6ff, #cfeaff);
+      box-shadow: 0 8px 16px rgba(34, 120, 199, .16);
+    }
+
+    .choice-button.warn {
+      color: #7a362b;
+      background: linear-gradient(180deg, #fff0dd, #ffd3bd);
+      box-shadow: 0 8px 16px rgba(201, 91, 76, .14);
+    }
+
+    .stage-shell {
+      min-height: 0;
+      display: grid;
+      place-items: center;
+    }
+
+    .stage {
+      position: relative;
+      width: min(100%, calc((100vh - 94px) * 1.333333));
+      aspect-ratio: 1448 / 1086;
+      overflow: hidden;
+      border-radius: 8px;
+      background: #d7ead4;
+      border: 1px solid rgba(255, 255, 255, .35);
+      box-shadow: var(--shadow);
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .stage-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .hotspot-layer,
+    .effects-layer {
+      position: absolute;
+      inset: 0;
+    }
+
+    .effects-layer {
+      pointer-events: none;
+    }
+
+    .hotspot {
+      position: absolute;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 8px;
+    }
+
+    .hotspot::after {
+      content: attr(data-label);
+      position: absolute;
+      left: 50%;
+      top: -10px;
+      transform: translate(-50%, -100%);
+      min-width: max-content;
+      padding: 5px 8px;
+      border-radius: 999px;
+      color: #213326;
+      background: rgba(255, 250, 240, .95);
+      border: 1px solid rgba(47, 155, 98, .24);
+      box-shadow: 0 6px 16px rgba(30, 45, 36, .18);
+      opacity: 0;
+      pointer-events: none;
+      font-size: 12px;
+      transition: opacity .16s ease, transform .16s ease;
+    }
+
+    .hotspot:hover,
+    .hotspot:focus-visible {
+      outline: 3px solid rgba(255, 214, 92, .72);
+      outline-offset: -3px;
+      background: rgba(255, 225, 99, .13);
+    }
+
+    .hotspot:hover::after,
+    .hotspot:focus-visible::after {
+      opacity: 1;
+      transform: translate(-50%, -110%);
+    }
+
+    .bird,
+    .cart-buddy {
+      position: absolute;
+      pointer-events: none;
+      transform-origin: 50% 88%;
+      will-change: left, top, transform;
+      z-index: 6;
+    }
+
+    .bird {
+      width: 6.4%;
+      transform: translate(-50%, -83%);
+      filter: drop-shadow(0 8px 7px rgba(65, 43, 21, .28));
+    }
+
+    .bird.walking {
+      animation: hop .42s ease-in-out infinite;
+    }
+
+    .bird img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    @keyframes hop {
+      0%, 100% { transform: translate(-50%, -83%) scaleY(1); }
+      50% { transform: translate(-50%, -91%) scaleY(.985); }
+    }
+
+    .cart-buddy {
+      width: 5.6%;
+      aspect-ratio: 1.1 / .76;
+      transform: translate(-55%, -64%);
+      z-index: 5;
+      opacity: 0;
+      transition: opacity .18s ease;
+    }
+
+    .cart-buddy.is-visible {
+      opacity: 1;
+    }
+
+    .cart-frame {
+      position: absolute;
+      left: 8%;
+      right: 10%;
+      top: 20%;
+      bottom: 22%;
+      border: .23em solid #25865e;
+      border-top-width: .18em;
+      border-radius: .45em .45em .35em .35em;
+      background: rgba(222, 251, 235, .78);
+      box-shadow: inset 0 -7px 0 rgba(47, 155, 98, .14);
+    }
+
+    .cart-handle {
+      position: absolute;
+      left: 0;
+      top: 14%;
+      width: 34%;
+      height: 18%;
+      border-top: .2em solid #25865e;
+      transform: rotate(-18deg);
+      transform-origin: right center;
+    }
+
+    .cart-wheel {
+      position: absolute;
+      bottom: 8%;
+      width: 15%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: #33434a;
+      border: .12em solid white;
+    }
+
+    .cart-wheel.one {
+      left: 26%;
+    }
+
+    .cart-wheel.two {
+      right: 18%;
+    }
+
+    .spark {
+      position: absolute;
+      z-index: 7;
+      color: #205b3d;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 250, 240, .95);
+      border: 1px solid rgba(47, 155, 98, .24);
+      box-shadow: 0 8px 18px rgba(30, 45, 36, .18);
+      font-weight: 700;
+      font-size: 12px;
+      animation: floatUp 1s ease forwards;
+      pointer-events: none;
+    }
+
+    @keyframes floatUp {
+      from { opacity: 0; transform: translate(-50%, -20%) scale(.9); }
+      20% { opacity: 1; }
+      to { opacity: 0; transform: translate(-50%, -150%) scale(1); }
+    }
+
+    .transition {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #fff9e8;
+      background: rgba(17, 35, 43, .52);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity .28s ease;
+    }
+
+    .transition.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .transition span {
+      padding: 12px 18px;
+      border-radius: 8px;
+      background: rgba(28, 75, 83, .82);
+      border: 1px solid rgba(255, 255, 255, .28);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, .28);
+      font-size: clamp(18px, 2.2vw, 28px);
+      font-weight: 800;
+    }
+
+    .hud {
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      grid-template-rows: auto auto auto 1fr auto;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .hud h1,
+    .hud h2,
+    .hud p {
+      margin: 0;
+    }
+
+    .hud h1 {
+      font-size: 20px;
+      line-height: 1.25;
+    }
+
+    .hud .sub {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 5px;
+    }
+
+    .status-box,
+    .cart-box,
+    .steps-box {
+      border: 1px solid var(--line);
+      background: rgba(255, 255, 255, .58);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .status-title {
+      font-weight: 800;
+      margin-bottom: 5px;
+    }
+
+    .status-text {
+      color: #4d463c;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .cart-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .cart-head strong {
+      font-size: 15px;
+    }
+
+    .cart-total {
+      color: var(--green-dark);
+      font-weight: 800;
+    }
+
+    .cart-list {
+      display: grid;
+      gap: 7px;
+      min-height: 116px;
+      max-height: 190px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+
+    .cart-empty {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+      padding: 12px 4px;
+    }
+
+    .cart-item {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      gap: 8px;
+      align-items: center;
+      min-height: 38px;
+      padding: 6px 7px;
+      border-radius: 8px;
+      background: var(--panel-strong);
+      border: 1px solid rgba(243, 182, 63, .28);
+    }
+
+    .item-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 13px;
+      font-weight: 800;
+      background: var(--green);
+      box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .12);
+    }
+
+    .item-name {
+      font-size: 13px;
+      line-height: 1.25;
+    }
+
+    .item-price {
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .steps {
+      display: grid;
+      gap: 7px;
+    }
+
+    .step {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 7px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .step-mark {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 11px;
+      font-weight: 800;
+      background: #c6b9a5;
+    }
+
+    .step.is-active {
+      color: var(--ink);
+      font-weight: 800;
+    }
+
+    .step.is-active .step-mark {
+      background: var(--gold);
+      color: #5d3d0a;
+    }
+
+    .step.is-done {
+      color: var(--green-dark);
+    }
+
+    .step.is-done .step-mark {
+      background: var(--green);
+    }
+
+    .payment-modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(14, 22, 27, .55);
+      z-index: 30;
+    }
+
+    .payment-modal.is-visible {
+      display: grid;
+    }
+
+    .payment-panel {
+      width: min(440px, 100%);
+      border-radius: 8px;
+      padding: 16px;
+      background: var(--panel);
+      border: 1px solid rgba(255, 255, 255, .45);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .38);
+    }
+
+    .payment-panel h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .receipt-lines {
+      display: grid;
+      gap: 7px;
+      margin: 12px 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: white;
+      border: 1px dashed rgba(82, 61, 35, .24);
+    }
+
+    .receipt-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .receipt-total {
+      font-weight: 900;
+      color: var(--green-dark);
+      padding-top: 7px;
+      border-top: 1px solid var(--line);
+    }
+
+    .payment-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%) translateY(18px);
+      max-width: min(520px, calc(100vw - 28px));
+      padding: 10px 14px;
+      color: white;
+      border-radius: 8px;
+      background: rgba(24, 41, 48, .94);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .26);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease, transform .18s ease;
+      z-index: 40;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .kbd {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+      align-self: end;
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+    }
+
+    @media (max-width: 1050px) {
+      .app {
+        grid-template-columns: 1fr;
+      }
+
+      .stage {
+        width: min(100%, calc((100vh - 390px) * 1.333333));
+      }
+
+      .hud {
+        grid-template-rows: auto auto auto auto auto;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .app {
+        padding: 8px;
+        gap: 8px;
+      }
+
+      .topbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+
+      .stage {
+        width: 100%;
+      }
+
+      .hud {
+        padding: 10px;
+      }
+
+      .payment-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="play-area" aria-label="游戏场景">
+      <div class="topbar">
+        <div class="scene-title">
+          <div class="scene-dot" aria-hidden="true"></div>
+          <div>
+            <strong id="sceneName">小鸟小镇</strong>
+            <span id="sceneHint">点击地面移动，点击建筑进入</span>
+          </div>
+        </div>
+        <button id="backButton" class="ghost-button" type="button" hidden>返回小镇</button>
+      </div>
+
+      <div class="stage-shell">
+        <div id="stage" class="stage" role="application" aria-label="可交互游戏区域">
+          <img id="sceneBg" class="stage-bg" src="assets/town-2p5d-game-background.png" alt="">
+          <div id="hotspotLayer" class="hotspot-layer"></div>
+          <div id="effectsLayer" class="effects-layer"></div>
+          <div id="cartBuddy" class="cart-buddy" aria-hidden="true">
+            <div class="cart-handle"></div>
+            <div class="cart-frame"></div>
+            <div class="cart-wheel one"></div>
+            <div class="cart-wheel two"></div>
+          </div>
+          <div id="bird" class="bird" aria-hidden="true">
+            <img src="assets/bird-player-transparent-512.png" alt="">
+          </div>
+          <div id="transition" class="transition"><span id="transitionText">进入超市</span></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="hud" aria-label="购物状态">
+      <div>
+        <h1>小鸟购物日</h1>
+        <p class="sub" id="hudSub">先从小镇进入超市，完成一次完整购物。</p>
+      </div>
+
+      <div class="status-box">
+        <div class="status-title" id="statusTitle">准备出发</div>
+        <p class="status-text" id="statusText">点击左上角的超市建筑，小鸟会走到门口并进入超市。</p>
+      </div>
+
+      <div class="actions" id="actions"></div>
+
+      <div class="cart-box">
+        <div class="cart-head">
+          <strong>手推车</strong>
+          <span class="cart-total" id="cartTotal">¥0.00</span>
+        </div>
+        <div class="cart-list" id="cartList">
+          <div class="cart-empty">还没有拿手推车。</div>
+        </div>
+      </div>
+
+      <div class="steps-box">
+        <div class="steps" id="steps"></div>
+      </div>
+
+      <div class="kbd">方向键或 WASD 也能移动；点击区域会自动走过去并执行动作。</div>
+    </aside>
+  </div>
+
+  <div id="paymentModal" class="payment-modal" role="dialog" aria-modal="true" aria-labelledby="paymentTitle">
+    <div class="payment-panel">
+      <h2 id="paymentTitle">收银台结算</h2>
+      <p class="status-text">商品已经放到传送带上，确认金额后选择付款方式。</p>
+      <div class="receipt-lines" id="receiptLines"></div>
+      <div class="payment-actions">
+        <button id="payCard" class="choice-button" type="button">刷卡付款</button>
+        <button id="payScan" class="choice-button secondary" type="button">扫码付款</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const WORLD = { width: 1448, height: 1086 };
+    const assets = {
+      town: "assets/town-2p5d-game-background.png",
+      supermarket: "assets/supermarket-interior.png"
+    };
+
+    const townHotspots = [
+      { id: "market", name: "超市", x: 25, y: 145, w: 485, h: 370, entrance: { x: 340, y: 410 }, implemented: true },
+      { id: "hospital", name: "医院", x: 1030, y: 70, w: 395, h: 330, entrance: { x: 1130, y: 325 } },
+      { id: "police", name: "警署", x: 0, y: 520, w: 455, h: 315, entrance: { x: 320, y: 730 } },
+      { id: "school", name: "学校", x: 1005, y: 420, w: 425, h: 310, entrance: { x: 1135, y: 615 } },
+      { id: "metro", name: "地铁站", x: 520, y: 710, w: 375, h: 310, entrance: { x: 665, y: 810 } },
+      { id: "civic", name: "市民中心", x: 910, y: 665, w: 500, h: 390, entrance: { x: 1085, y: 890 } },
+      { id: "bus", name: "公交站", x: 560, y: 75, w: 245, h: 215, entrance: { x: 635, y: 245 } }
+    ];
+
+    const products = [
+      { id: "produce", name: "水果蔬菜", short: "果", price: 12.8, x: 22, y: 205, w: 430, h: 285, point: { x: 300, y: 455 }, color: "#43a65d" },
+      { id: "bread", name: "面包点心", short: "包", price: 9.5, x: 408, y: 55, w: 300, h: 190, point: { x: 560, y: 250 }, color: "#d89332" },
+      { id: "pantry", name: "罐头调味", short: "罐", price: 16.2, x: 500, y: 292, w: 380, h: 220, point: { x: 620, y: 535 }, color: "#d45b45" },
+      { id: "snack", name: "零食饮料", short: "零", price: 18.6, x: 660, y: 410, w: 455, h: 245, point: { x: 760, y: 675 }, color: "#407dd1" },
+      { id: "freezer", name: "牛奶冷柜", short: "奶", price: 14.9, x: 720, y: 70, w: 630, h: 235, point: { x: 1000, y: 325 }, color: "#49a7d8" }
+    ];
+
+    const storeHotspots = [
+      { id: "entrance", name: "入口", x: 45, y: 525, w: 250, h: 235, point: { x: 170, y: 690 }, type: "entrance" },
+      { id: "carts", name: "手推车", x: 310, y: 560, w: 300, h: 185, point: { x: 470, y: 690 }, type: "cart" },
+      ...products.map(item => ({ ...item, type: "product" })),
+      { id: "checkout", name: "收银台", x: 760, y: 625, w: 455, h: 300, point: { x: 930, y: 825 }, type: "checkout" },
+      { id: "queue", name: "排队通道", x: 970, y: 610, w: 365, h: 360, point: { x: 1080, y: 880 }, type: "queue" },
+      { id: "payment", name: "付款终端", x: 980, y: 650, w: 165, h: 130, point: { x: 1030, y: 780 }, type: "payment" },
+      { id: "exit", name: "出口", x: 1250, y: 640, w: 175, h: 205, point: { x: 1325, y: 760 }, type: "exit" }
+    ];
+
+    const steps = [
+      { id: "enter", label: "进入超市" },
+      { id: "cart", label: "拿手推车" },
+      { id: "shop", label: "选择商品" },
+      { id: "queue", label: "排队结账" },
+      { id: "pay", label: "完成付款" },
+      { id: "exit", label: "离开超市" }
+    ];
+
+    const state = {
+      scene: "town",
+      bird: { x: 575, y: 645 },
+      target: null,
+      cart: false,
+      cartItems: [],
+      queue: "idle",
+      paid: false,
+      activeStep: "enter",
+      toastTimer: 0
+    };
+
+    const stage = document.getElementById("stage");
+    const bg = document.getElementById("sceneBg");
+    const bird = document.getElementById("bird");
+    const cartBuddy = document.getElementById("cartBuddy");
+    const hotspotLayer = document.getElementById("hotspotLayer");
+    const effectsLayer = document.getElementById("effectsLayer");
+    const sceneName = document.getElementById("sceneName");
+    const sceneHint = document.getElementById("sceneHint");
+    const backButton = document.getElementById("backButton");
+    const statusTitle = document.getElementById("statusTitle");
+    const statusText = document.getElementById("statusText");
+    const hudSub = document.getElementById("hudSub");
+    const actions = document.getElementById("actions");
+    const cartList = document.getElementById("cartList");
+    const cartTotal = document.getElementById("cartTotal");
+    const stepsEl = document.getElementById("steps");
+    const transition = document.getElementById("transition");
+    const transitionText = document.getElementById("transitionText");
+    const toast = document.getElementById("toast");
+    const paymentModal = document.getElementById("paymentModal");
+    const receiptLines = document.getElementById("receiptLines");
+
+    function pct(value, axis) {
+      return `${(value / axis) * 100}%`;
+    }
+
+    function setNodePos(node, pos) {
+      node.style.left = pct(pos.x, WORLD.width);
+      node.style.top = pct(pos.y, WORLD.height);
+    }
+
+    function renderActor() {
+      setNodePos(bird, state.bird);
+      setNodePos(cartBuddy, { x: state.bird.x - 52, y: state.bird.y + 4 });
+      cartBuddy.classList.toggle("is-visible", state.scene === "store" && state.cart && !state.paid);
+    }
+
+    function moveBirdTo(pos, done) {
+      const from = { ...state.bird };
+      const dx = pos.x - from.x;
+      const dy = pos.y - from.y;
+      const distance = Math.hypot(dx, dy);
+      const duration = Math.max(320, Math.min(1200, distance * 1.75));
+      const start = performance.now();
+      bird.classList.add("walking");
+
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        const eased = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        state.bird.x = from.x + dx * eased;
+        state.bird.y = from.y + dy * eased;
+        renderActor();
+        if (t < 1) {
+          requestAnimationFrame(frame);
+        } else {
+          bird.classList.remove("walking");
+          state.bird = { ...pos };
+          renderActor();
+          if (done) done();
+        }
+      }
+
+      requestAnimationFrame(frame);
+    }
+
+    function stagePoint(event) {
+      const rect = stage.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * WORLD.width,
+        y: ((event.clientY - rect.top) / rect.height) * WORLD.height
+      };
+    }
+
+    function renderHotspots() {
+      hotspotLayer.innerHTML = "";
+      const list = state.scene === "town" ? townHotspots : storeHotspots;
+      list.forEach(hotspot => {
+        const button = document.createElement("button");
+        button.className = "hotspot";
+        button.type = "button";
+        button.dataset.label = hotspot.name;
+        button.setAttribute("aria-label", hotspot.name);
+        button.style.left = pct(hotspot.x, WORLD.width);
+        button.style.top = pct(hotspot.y, WORLD.height);
+        button.style.width = pct(hotspot.w, WORLD.width);
+        button.style.height = pct(hotspot.h, WORLD.height);
+        button.addEventListener("click", event => {
+          event.stopPropagation();
+          state.scene === "town" ? handleTownHotspot(hotspot) : handleStoreHotspot(hotspot);
+        });
+        hotspotLayer.appendChild(button);
+      });
+    }
+
+    function button(label, action, variant = "primary") {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = variant === "ghost" ? "ghost-button" : "choice-button";
+      if (variant === "secondary") el.classList.add("secondary");
+      if (variant === "warn") el.classList.add("warn");
+      el.textContent = label;
+      el.addEventListener("click", action);
+      return el;
+    }
+
+    function setActions(next) {
+      actions.innerHTML = "";
+      next.forEach(el => actions.appendChild(el));
+    }
+
+    function showToast(message) {
+      clearTimeout(state.toastTimer);
+      toast.textContent = message;
+      toast.classList.add("is-visible");
+      state.toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2100);
+    }
+
+    function showTransition(label, done) {
+      transitionText.textContent = label;
+      transition.classList.add("is-visible");
+      setTimeout(() => {
+        if (done) done();
+        setTimeout(() => transition.classList.remove("is-visible"), 260);
+      }, 420);
+    }
+
+    function handleTownHotspot(hotspot) {
+      moveBirdTo(hotspot.entrance, () => {
+        if (hotspot.id === "market") {
+          enterStore();
+        } else {
+          showToast(`${hotspot.name} 的内部互动已经预留，下一步可以继续扩展。`);
+        }
+      });
+    }
+
+    function enterStore() {
+      showTransition("进入超市", () => {
+        state.scene = "store";
+        state.bird = { x: 170, y: 690 };
+        state.cart = false;
+        state.cartItems = [];
+        state.queue = "idle";
+        state.paid = false;
+        state.activeStep = "cart";
+        bg.src = assets.supermarket;
+        sceneName.textContent = "超市内部";
+        sceneHint.textContent = "入口、手推车、货架、收银台都可以点击";
+        hudSub.textContent = "按真实购物顺序完成一次超市购买。";
+        backButton.hidden = false;
+        renderHotspots();
+        renderAll();
+      });
+    }
+
+    function returnTown() {
+      showTransition("返回小镇", () => {
+        state.scene = "town";
+        state.bird = { x: 340, y: 410 };
+        state.cart = false;
+        state.cartItems = [];
+        state.queue = "idle";
+        state.paid = false;
+        state.activeStep = "enter";
+        bg.src = assets.town;
+        sceneName.textContent = "小鸟小镇";
+        sceneHint.textContent = "点击地面移动，点击建筑进入";
+        hudSub.textContent = "先从小镇进入超市，完成一次完整购物。";
+        backButton.hidden = true;
+        renderHotspots();
+        renderAll();
+      });
+    }
+
+    function handleStoreHotspot(hotspot) {
+      if (hotspot.type === "product") {
+        moveBirdTo(hotspot.point, () => addProduct(hotspot));
+        return;
+      }
+
+      moveBirdTo(hotspot.point, () => {
+        if (hotspot.type === "cart") takeCart();
+        if (hotspot.type === "checkout" || hotspot.type === "queue") startQueue();
+        if (hotspot.type === "payment") openPayment();
+        if (hotspot.type === "exit") exitStore();
+        if (hotspot.type === "entrance") showToast("已经在超市入口。");
+      });
+    }
+
+    function takeCart() {
+      if (state.cart) {
+        showToast("手推车已经拿好了。");
+        return;
+      }
+      state.cart = true;
+      state.activeStep = "shop";
+      spark("拿到手推车", state.bird);
+      showToast("手推车会跟着小鸟移动，可以去货架挑商品了。");
+      renderAll();
+    }
+
+    function addProduct(product) {
+      if (!state.cart) {
+        showToast("先去入口旁边拿手推车。");
+        state.activeStep = "cart";
+        renderAll();
+        return;
+      }
+      if (state.paid) {
+        showToast("已经付款了，可以从出口离开。");
+        return;
+      }
+      const existing = state.cartItems.find(item => item.id === product.id);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        state.cartItems.push({ ...product, qty: 1 });
+      }
+      state.activeStep = state.cartItems.length >= 3 ? "queue" : "shop";
+      spark(`+ ${product.name}`, product.point);
+      showToast(`${product.name} 放入手推车。`);
+      renderAll();
+    }
+
+    function startQueue() {
+      if (!state.cart) {
+        showToast("结账前先拿手推车。");
+        state.activeStep = "cart";
+        renderAll();
+        return;
+      }
+      if (state.cartItems.length < 3) {
+        showToast("先挑至少 3 类商品，再去收银台排队。");
+        state.activeStep = "shop";
+        renderAll();
+        return;
+      }
+      if (state.queue === "ready") {
+        openPayment();
+        return;
+      }
+      state.queue = "waiting";
+      state.activeStep = "queue";
+      renderAll();
+      showToast("小鸟正在排队，前面还有两位顾客。");
+      setTimeout(() => {
+        if (state.scene !== "store" || state.paid) return;
+        state.queue = "ready";
+        state.activeStep = "pay";
+        showToast("轮到小鸟结账了。");
+        renderAll();
+        openPayment();
+      }, 1800);
+    }
+
+    function openPayment() {
+      if (state.queue !== "ready") {
+        startQueue();
+        return;
+      }
+      if (!state.cartItems.length) {
+        showToast("手推车里还没有商品。");
+        return;
+      }
+      renderReceipt();
+      paymentModal.classList.add("is-visible");
+    }
+
+    function completePayment(method) {
+      state.paid = true;
+      state.queue = "paid";
+      state.activeStep = "exit";
+      paymentModal.classList.remove("is-visible");
+      spark(`${method}成功`, { x: 1040, y: 760 });
+      showToast("付款完成，拿好小票，从出口离开。");
+      renderAll();
+    }
+
+    function exitStore() {
+      if (!state.paid) {
+        showToast("还没付款，先到收银台结账。");
+        state.activeStep = state.cartItems.length >= 3 ? "queue" : "shop";
+        renderAll();
+        return;
+      }
+      state.activeStep = "exit";
+      renderAll();
+      showToast("购物完成。");
+      setTimeout(returnTown, 650);
+    }
+
+    function spark(label, pos) {
+      const el = document.createElement("div");
+      el.className = "spark";
+      el.textContent = label;
+      el.style.left = pct(pos.x, WORLD.width);
+      el.style.top = pct(pos.y - 35, WORLD.height);
+      effectsLayer.appendChild(el);
+      setTimeout(() => el.remove(), 1100);
+    }
+
+    function total() {
+      return state.cartItems.reduce((sum, item) => sum + item.price * item.qty, 0);
+    }
+
+    function renderCart() {
+      cartTotal.textContent = `¥${total().toFixed(2)}`;
+      if (!state.cart) {
+        cartList.innerHTML = `<div class="cart-empty">还没有拿手推车。</div>`;
+        return;
+      }
+      if (!state.cartItems.length) {
+        cartList.innerHTML = `<div class="cart-empty">手推车已拿好，去货架挑选商品。</div>`;
+        return;
+      }
+      cartList.innerHTML = "";
+      state.cartItems.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "cart-item";
+        row.innerHTML = `
+          <div class="item-icon" style="background:${item.color}">${item.short}</div>
+          <div class="item-name">${item.name} × ${item.qty}</div>
+          <div class="item-price">¥${(item.price * item.qty).toFixed(2)}</div>
+        `;
+        cartList.appendChild(row);
+      });
+    }
+
+    function renderReceipt() {
+      receiptLines.innerHTML = "";
+      state.cartItems.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "receipt-line";
+        row.innerHTML = `<span>${item.name} × ${item.qty}</span><strong>¥${(item.price * item.qty).toFixed(2)}</strong>`;
+        receiptLines.appendChild(row);
+      });
+      const totalRow = document.createElement("div");
+      totalRow.className = "receipt-line receipt-total";
+      totalRow.innerHTML = `<span>合计</span><strong>¥${total().toFixed(2)}</strong>`;
+      receiptLines.appendChild(totalRow);
+    }
+
+    function renderSteps() {
+      stepsEl.innerHTML = "";
+      const activeIndex = steps.findIndex(step => step.id === state.activeStep);
+      steps.forEach((step, index) => {
+        const row = document.createElement("div");
+        row.className = "step";
+        if (index < activeIndex || (state.paid && step.id === "pay")) row.classList.add("is-done");
+        if (step.id === state.activeStep) row.classList.add("is-active");
+        row.innerHTML = `
+          <div class="step-mark">${index + 1}</div>
+          <div>${step.label}</div>
+        `;
+        stepsEl.appendChild(row);
+      });
+    }
+
+    function renderStatus() {
+      if (state.scene === "town") {
+        statusTitle.textContent = "小镇地图";
+        statusText.textContent = "点击超市会进入第一条完整互动线。其他建筑已经可以点击，内部场景后续继续补。";
+        setActions([
+          button("进入超市", () => handleTownHotspot(townHotspots[0])),
+          button("移动到广场", () => moveBirdTo({ x: 690, y: 620 }), "secondary")
+        ]);
+        return;
+      }
+
+      if (!state.cart) {
+        statusTitle.textContent = "进门后先拿手推车";
+        statusText.textContent = "手推车在入口右侧的车架里。拿到后，小鸟移动时车会跟着走。";
+        setActions([
+          button("拿手推车", () => handleStoreHotspot(storeHotspots.find(h => h.id === "carts"))),
+          button("回到入口", () => handleStoreHotspot(storeHotspots.find(h => h.id === "entrance")), "secondary")
+        ]);
+        return;
+      }
+
+      if (state.cartItems.length < 3) {
+        statusTitle.textContent = "挑选商品";
+        statusText.textContent = `已经选择 ${state.cartItems.length} 类商品。点击货架、果蔬区或冷柜，把商品放进手推车。`;
+        setActions([
+          button("拿水果蔬菜", () => handleStoreHotspot(products[0])),
+          button("拿牛奶冷柜", () => handleStoreHotspot(products[4]), "secondary")
+        ]);
+        return;
+      }
+
+      if (state.queue === "idle") {
+        statusTitle.textContent = "去收银台排队";
+        statusText.textContent = "商品已经够了，走到收银台前的排队通道，等待轮到小鸟。";
+        setActions([
+          button("去排队结账", () => handleStoreHotspot(storeHotspots.find(h => h.id === "queue"))),
+          button("继续逛货架", () => handleStoreHotspot(products[3]), "secondary")
+        ]);
+        return;
+      }
+
+      if (state.queue === "waiting") {
+        statusTitle.textContent = "排队中";
+        statusText.textContent = "手推车停在队伍里，前面的顾客正在结账。轮到小鸟后会打开付款。";
+        setActions([
+          button("等待轮到我", () => showToast("马上就轮到了。"), "secondary")
+        ]);
+        return;
+      }
+
+      if (state.queue === "ready" && !state.paid) {
+        statusTitle.textContent = "轮到小鸟付款";
+        statusText.textContent = "商品已经上到收银台，可以刷卡或扫码付款。";
+        setActions([
+          button("打开付款", openPayment),
+          button("再看小票金额", renderReceipt, "secondary")
+        ]);
+        return;
+      }
+
+      statusTitle.textContent = "购物完成";
+      statusText.textContent = "付款成功，购物袋已经结好。走到右侧出口回到小镇。";
+      setActions([
+        button("从出口离开", () => handleStoreHotspot(storeHotspots.find(h => h.id === "exit"))),
+        button("返回小镇", returnTown, "secondary")
+      ]);
+    }
+
+    function renderAll() {
+      renderActor();
+      renderCart();
+      renderSteps();
+      renderStatus();
+    }
+
+    stage.addEventListener("click", event => {
+      const point = stagePoint(event);
+      moveBirdTo(point);
+    });
+
+    backButton.addEventListener("click", returnTown);
+    document.getElementById("payCard").addEventListener("click", () => completePayment("刷卡付款"));
+    document.getElementById("payScan").addEventListener("click", () => completePayment("扫码付款"));
+    paymentModal.addEventListener("click", event => {
+      if (event.target === paymentModal) paymentModal.classList.remove("is-visible");
+    });
+
+    window.addEventListener("keydown", event => {
+      const keys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "w", "a", "s", "d", "W", "A", "S", "D"];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      const step = event.shiftKey ? 42 : 28;
+      const next = { ...state.bird };
+      if (event.key === "ArrowUp" || event.key === "w" || event.key === "W") next.y -= step;
+      if (event.key === "ArrowDown" || event.key === "s" || event.key === "S") next.y += step;
+      if (event.key === "ArrowLeft" || event.key === "a" || event.key === "A") next.x -= step;
+      if (event.key === "ArrowRight" || event.key === "d" || event.key === "D") next.x += step;
+      next.x = Math.max(24, Math.min(WORLD.width - 24, next.x));
+      next.y = Math.max(70, Math.min(WORLD.height - 30, next.y));
+      state.bird = next;
+      renderActor();
+    });
+
+    renderHotspots();
+    renderAll();
+  </script>
+</body>
+</html>
